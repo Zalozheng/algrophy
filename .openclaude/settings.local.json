@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(for d:*)",
+      "Bash(do echo:*)",
+      "Read(//home/zalo/Documents/edg-plug/algrophy/**)",
+      "Bash(done)",
+      "Bash(npm --version)",
+      "Bash(chmod:*)",
+      "Bash(npm install:*)",
+      "Bash(npm test:*)",
+      "Bash(node bin/algrophy.js --help)",
+      "Bash(rm -rf /tmp/alg-smoke)",
+      "Bash(node bin/algrophy.js scan test/fixtures/mini -o /tmp/alg-smoke)",
+      "Read(//tmp/**)",
+      "Read(//tmp/alg-smoke/**)"
+    ]
+  }
+}

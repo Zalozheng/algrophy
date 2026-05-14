@@ -1,0 +1,45 @@
+# Default .algignore — gitignore-style.
+# Directories you almost never want in an architecture graph.
+
+.git/
+node_modules/
+dist/
+build/
+out/
+target/
+coverage/
+.next/
+.nuxt/
+.svelte-kit/
+.cache/
+.turbo/
+.parcel-cache/
+
+# Python
+__pycache__/
+.venv/
+venv/
+*.pyc
+*.pyo
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Lockfiles + minified
+*.lock
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+*.min.js
+*.min.css
+*.map
+
+# algrophy outputs
+algrophy-out/
+ingested/
+graph.json
+graph.html
+GRAPH_REPORT.md

@@ -1,0 +1,49 @@
+{
+  "name": "algrophy",
+  "version": "0.1.1",
+  "description": "Instant code & doc knowledge graph viewer. Drop into any repo, get an interactive architecture map in your browser.",
+  "type": "module",
+  "bin": {
+    "algrophy": "bin/algrophy.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bin",
+    "src",
+    "ui",
+    ".algignore"
+  ],
+  "scripts": {
+    "start": "node bin/algrophy.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "keywords": [
+    "knowledge-graph",
+    "code-visualization",
+    "architecture",
+    "d3",
+    "graphrag",
+    "markdown",
+    "obsidian",
+    "ast",
+    "dependency-graph",
+    "cli"
+  ],
+  "dependencies": {
+    "commander": "^12.1.0",
+    "ignore": "^5.3.2",
+    "open": "^10.1.0"
+  },
+  "author": "",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zalozheng/algrophy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zalozheng/algrophy/issues"
+  },
+  "homepage": "https://github.com/zalozheng/algrophy#readme"
+}

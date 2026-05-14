@@ -1,0 +1,14 @@
+test/
+scripts/
+.github/
+.vscode/
+.idea/
+*.log
+.env*
+algrophy-out/
+graph.html
+graph.json
+GRAPH_REPORT.md
+ingested/
+coverage/
+.nyc_output/

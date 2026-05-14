@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>ArchEdge Ultra</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { background: #0b0f19; color: #e2e8f0; font-family: system-ui; overflow: hidden; display: flex; height: 100vh; margin: 0; }
+        #left-panel { width: 320px; background: #111827; border-right: 1px solid #1f2937; display: flex; flex-direction: column; z-index: 10; }
+        #main-panel { flex: 1; position: relative; background: #0b0f19; }
+        #right-panel { width: 450px; background: #111827; border-left: 1px solid #1f2937; display: flex; flex-direction: column; z-index: 10; transform: translateX(100%); transition: transform 0.3s; position: absolute; right: 0; height: 100%; box-shadow: -10px 0 30px rgba(0,0,0,0.5); }
+        #right-panel.open { transform: translateX(0); }
+        
+        svg { width: 100%; height: 100%; cursor: grab; }
+        svg:active { cursor: grabbing; }
+        .node { cursor: pointer; }
+        .node circle { stroke: #1f2937; stroke-width: 2px; transition: all 0.2s; }
+        .node:hover circle { filter: brightness(1.5); stroke: #fff; }
+        .node text { font-size: 11px; fill: #9ca3af; pointer-events: none; text-shadow: 0 2px 4px #000; opacity: 0.8; user-select: none; }
+        .node:hover text, .node.active text { fill: #fff; font-size: 13px; font-weight: bold; opacity: 1; }
+        .link { fill: none; stroke: #4b5563; stroke-width: 1.5px; opacity: 0.3; }
+        
+        .dimmed { opacity: 0.05 !important; }
+        .highlight-link { stroke: #38bdf8 !important; opacity: 0.9 !important; stroke-width: 2px !important; }
+        .highlight-node circle { stroke: #38bdf8 !important; stroke-width: 3px !important; }
+
+        #code-viewer { flex: 1; overflow: auto; background: #0d1117; padding: 15px; font-size: 12px; font-family: ui-monospace, monospace; }
+        pre { margin: 0; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #111827; }
+        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+        
+        .md-tree-item { position: relative; padding-left: 15px; margin-bottom: 8px; color: #e5e7eb; font-size: 13px; line-height: 1.5; }
+        .md-tree-item::before { content: ''; position: absolute; left: 0; top: 6px; width: 6px; height: 6px; border-radius: 50%; }
+        .h1 { font-size: 16px; font-weight: bold; color: #fff; margin-top: 15px; padding-left: 15px; } .h1::before { background: #f43f5e; }
+        .h2 { font-size: 14px; color: #e0f2fe; padding-left: 25px; } .h2::before { left: 10px; background: #3b82f6; }
+        .h3 { font-size: 13px; color: #bae6fd; padding-left: 35px; } .h3::before { left: 20px; background: #10b981; }
+        .h4, .h5, .h6 { font-size: 12px; color: #94a3b8; padding-left: 45px; } .h4::before, .h5::before, .h6::before { left: 30px; background: #64748b; }
+    </style>
+</head>
+<body>
+    <div id="left-panel">
+        <div class="p-5 border-b border-gray-800">
+            <h1 class="text-lg font-bold text-white flex items-center gap-2"><i data-lucide="cpu" class="text-sky-400"></i> ArchEdge Ultra</h1>
+            <p id="proj-name" class="text-xs text-gray-400 mt-1">连接引擎中...</p>
+        </div>
+        <div class="p-4 flex-1 overflow-y-auto">
+            <input type="text" id="search" placeholder="🔍 模糊搜索文件或函数..." class="w-full bg-gray-900 border border-gray-700 rounded-md py-2 px-3 text-sm text-white mb-6 outline-none focus:border-sky-500">
+            <div class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">架构指标</div>
+            <div class="grid grid-cols-2 gap-2 mb-6">
+                <div class="bg-gray-800 p-3 rounded-lg"><div class="text-gray-400 text-[10px]">节点</div><div id="stat-files" class="text-xl font-mono text-white">0</div></div>
+                <div class="bg-gray-800 p-3 rounded-lg"><div class="text-gray-400 text-[10px]">关联边</div><div id="stat-edges" class="text-xl font-mono text-sky-400">0</div></div>
+                <div class="bg-gray-800 p-3 rounded-lg col-span-2 flex justify-between items-center"><div class="text-gray-400 text-[10px]">系统规模 (LOC)</div><div id="stat-loc" class="text-xl font-mono text-emerald-400">0</div></div>
+            </div>
+            <div class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">架构沉淀导出</div>
+            <div class="flex flex-col gap-2">
+                <button onclick="exportMarkdown()" class="w-full bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-400 py-2 rounded-md text-sm transition flex items-center justify-center gap-2">
+                    <i data-lucide="bot" class="w-4 h-4"></i> 导出 MD (GraphRAG)
+                </button>
+                <button onclick="exportJSON()" class="w-full bg-purple-600/20 hover:bg-purple-600/40 border border-purple-500/50 text-purple-400 py-2 rounded-md text-sm transition flex items-center justify-center gap-2">
+                    <i data-lucide="database" class="w-4 h-4"></i> 导出 JSON 图谱
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-panel">
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+
+    <div id="right-panel">
+        <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-gray-900">
+            <div>
+                <h2 id="file-name" class="text-sm font-bold text-white break-all">文件详情</h2>
+                <div id="file-path" class="text-[10px] text-gray-500 mt-1">等待选择...</div>
+            </div>
+            <button id="close-panel" class="text-gray-400 hover:text-white z-50"><i data-lucide="x"></i></button>
+        </div>
+        <div class="p-4 bg-gray-800 border-b border-gray-700 flex gap-4">
+            <div><div class="text-[10px] text-gray-400">入度</div><div id="file-in" class="text-sm font-mono text-white">0</div></div>
+            <div><div class="text-[10px] text-gray-400">出度</div><div id="file-out" class="text-sm font-mono text-white">0</div></div>
+            <div><div class="text-[10px] text-gray-400">LOC</div><div id="file-loc" class="text-sm font-mono text-white">0</div></div>
+        </div>
+
+        <div id="ast-viewer" class="px-4 py-3 bg-gray-800 border-b border-gray-700 hidden">
+            <div class="text-[10px] text-sky-400 font-bold mb-1">AST 提取:</div>
+            <div id="ast-content" class="text-xs text-gray-300 font-mono break-all max-h-24 overflow-y-auto"></div>
+        </div>
+
+        <div id="md-viewer-container" class="hidden flex-1 flex-col bg-gray-900 overflow-hidden">
+            <div class="text-xs text-gray-500 uppercase font-bold px-4 pt-4 pb-2">金字塔树 (Hierarchy)</div>
+            <div id="md-tree" class="flex-1 overflow-auto px-4 pb-4"></div>
+        </div>
+
+        <div id="code-viewer-container" class="flex-1 flex flex-col bg-gray-900 overflow-hidden">
+            <div class="text-xs text-gray-500 uppercase font-bold px-4 pt-4 pb-2">源码阅读器 (多线程直连)</div>
+            <div id="code-viewer"></div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+        let graphData = {nodes: [], edges: []};
+        const svg = d3.select("#canvas");
+        const width = window.innerWidth - 320, height = window.innerHeight;
+        const container = svg.append("g");
+        
+        svg.append("defs").append("marker").attr("id", "arrow").attr("viewBox", "0 -5 10 10").attr("refX", 22).attr("refY", 0).attr("markerWidth", 5).attr("markerHeight", 5).attr("orient", "auto").append("path").attr("d", "M0,-5L10,0L0,5").attr("fill", "#6b7280");
+        svg.call(d3.zoom().scaleExtent([0.1, 5]).on("zoom", e => container.attr("transform", e.transform)));
+
+        let nodeElements, linkElements, simulation;
+
+        async function fetchGraph() {
+            const res = await fetch('/api/graph');
+            graphData = await res.json();
+            document.getElementById('proj-name').innerText = `工作区: ${graphData.project}`;
+            document.getElementById('stat-files').innerText = graphData.nodes.length;
+            document.getElementById('stat-edges').innerText = graphData.edges.length;
+            document.getElementById('stat-loc').innerText = graphData.nodes.reduce((acc, n) => acc + (n.loc || 0), 0);
+            renderGraph();
+        }
+
+        function renderGraph() {
+            const sizeScale = d3.scaleSqrt().domain([0, d3.max(graphData.nodes, d => d.in_degree + d.out_degree) || 1]).range([6, 20]);
+
+            linkElements = container.append("g").selectAll(".link")
+                .data(graphData.edges).enter().append("line").attr("class", "link").attr("marker-end", "url(#arrow)");
+
+            nodeElements = container.append("g").selectAll(".node")
+                .data(graphData.nodes).enter().append("g").attr("class", "node")
+                .call(d3.drag()
+                    .on("start", (e, d) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+                    .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
+                    .on("end", (e, d) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; }));
+
+            nodeElements.append("circle").attr("r", d => sizeScale(d.in_degree + d.out_degree))
+                .attr("fill", d => {
+                    if (d.isDoc) return "#f59e0b"; 
+                    const t = d.in_degree + d.out_degree;
+                    if (t > 5) return "#ef4444"; 
+                    if (t > 0) return "#38bdf8"; 
+                    return "#6b7280"; 
+                });
+
+            nodeElements.append("text").attr("dx", d => sizeScale(d.in_degree + d.out_degree) + 5).attr("dy", 4).text(d => d.name);
+            
+            // 修复拖拽和点击冲突：在 onClick 中进行判断
+            nodeElements.on("click", (event, d) => {
+                if (event.defaultPrevented) return; // 被拖拽拦截了
+                handleNodeClick(event, d);
+            });
+            
+            svg.on("click", resetHighlight);
+
+            simulation = d3.forceSimulation(graphData.nodes)
+                .force("charge", d3.forceManyBody().strength(-200))
+                .force("center", d3.forceCenter(width / 2, height / 2))
+                .force("collide", d3.forceCollide().radius(d => sizeScale(d.in_degree + d.out_degree) + 12))
+                .force("link", d3.forceLink(graphData.edges).id(d => d.id).distance(120))
+                .on("tick", () => {
+                    linkElements.attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+                    nodeElements.attr("transform", d => `translate(${d.x},${d.y})`);
+                });
+        }
+
+        async function handleNodeClick(event, d) {
+            event.stopPropagation();
+            const connected = new Set([d.id]);
+            linkElements.each(function(l) {
+                if (l.source.id === d.id || l.target.id === d.id) {
+                    connected.add(l.source.id); connected.add(l.target.id);
+                    d3.select(this).classed("highlight-link", true).classed("dimmed", false);
+                } else d3.select(this).classed("highlight-link", false).classed("dimmed", true);
+            });
+            nodeElements.each(function(n) {
+                d3.select(this).classed("highlight-node", n.id === d.id).classed("dimmed", !connected.has(n.id)).classed("active", n.id === d.id);
+            });
+
+            document.getElementById('right-panel').classList.add('open');
+            document.getElementById('file-name').innerText = d.name;
+            document.getElementById('file-path').innerText = d.id;
+            document.getElementById('file-in').innerText = d.in_degree;
+            document.getElementById('file-out').innerText = d.out_degree;
+            document.getElementById('file-loc').innerText = d.loc || 0;
+            
+            const astViewer = document.getElementById('ast-viewer');
+            if (d.ast && (d.ast.classes.length > 0 || d.ast.functions.length > 0)) {
+                astViewer.classList.remove('hidden');
+                document.getElementById('ast-content').innerHTML = `Classes: ${d.ast.classes.join(', ') || 'N/A'}<br>Funcs: ${d.ast.functions.slice(0,10).join(', ')}`;
+            } else { astViewer.classList.add('hidden'); }
+
+            const mdContainer = document.getElementById('md-viewer-container');
+            const codeContainer = document.getElementById('code-viewer-container');
+            
+            if (d.isDoc) {
+                codeContainer.classList.add('hidden'); mdContainer.classList.remove('hidden');
+                const treeUI = document.getElementById('md-tree');
+                if (d.md_tree && d.md_tree.length > 0) {
+                    treeUI.innerHTML = d.md_tree.map(h => `<div class="md-tree-item h${h.level}">${h.text}</div>`).join('');
+                } else { treeUI.innerHTML = `<div class="text-gray-500 italic">未发现标题结构</div>`; }
+            } else {
+                mdContainer.classList.add('hidden'); codeContainer.classList.remove('hidden');
+                const viewer = document.getElementById('code-viewer');
+                viewer.innerHTML = `<div class="text-sky-400">多线程拉取中...</div>`;
+                try {
+                    const res = await fetch(`/api/file?path=${encodeURIComponent(d.id)}`);
+                    const code = await res.text();
+                    viewer.innerHTML = `<pre><code class="language-${d.ext.substring(1)}">${code.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code></pre>`;
+                    hljs.highlightElement(viewer.querySelector('code'));
+                } catch(e) { viewer.innerHTML = `<div class="text-red-400">读取错误</div>`; }
+            }
+        }
+
+        function resetHighlight() {
+            nodeElements.classed("highlight-node", false).classed("dimmed", false).classed("active", false);
+            linkElements.classed("highlight-link", false).classed("dimmed", false);
+            document.getElementById('right-panel').classList.remove('open');
+        }
+
+        document.getElementById('close-panel').addEventListener('click', resetHighlight);
+        document.getElementById('search').addEventListener('input', (e) => {
+            const q = e.target.value.toLowerCase();
+            if(!q) return resetHighlight();
+            nodeElements.each(function(d) {
+                const match = d.id.toLowerCase().includes(q) || (d.ast && d.ast.functions.join(' ').toLowerCase().includes(q));
+                d3.select(this).classed("dimmed", !match).classed("highlight-node", match);
+            });
+            linkElements.classed("dimmed", true);
+        });
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+
+        function exportMarkdown() {
+            let md = `# Architecture Context: ${graphData.project}\n\n## 1. Top Core Modules\n`;
+            [...graphData.nodes].sort((a, b) => (b.in_degree+b.out_degree) - (a.in_degree+a.out_degree)).slice(0,10).forEach(n => {
+                md += `- **${n.id}** (LOC: ${n.loc}, In: ${n.in_degree}, Out: ${n.out_degree})\n`;
+                if(n.ast && n.ast.functions.length) md += `  - Funcs: ${n.ast.functions.slice(0,5).join(', ')}\n`;
+            });
+            md += `\n## 2. Markdown Outlines\n`;
+            graphData.nodes.filter(n => n.isDoc && n.md_tree).forEach(n => {
+                md += `\n### 📄 ${n.id}\n`;
+                n.md_tree.forEach(h => md += `  ${'  '.repeat(h.level-1)}- ${h.text}\n`);
+            });
+            md += `\n## 3. Dependency Graph\n\`\`\`json\n${JSON.stringify(graphData.edges.map(e => ({from: e.source.id||e.source, to: e.target.id||e.target})), null, 2)}\n\`\`\`\n`;
+            downloadBlob(new Blob([md], {type: 'text/markdown;charset=utf-8;'}), `Arch_Context_${graphData.project}.md`);
+        }
+
+        function exportJSON() {
+            downloadBlob(new Blob([JSON.stringify(graphData, null, 2)], {type: 'application/json'}), `Arch_Data_${graphData.project}.json`);
+        }
+
+        fetchGraph();
+    </script>
+</body>
+</html>
